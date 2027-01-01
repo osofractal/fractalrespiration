@@ -48,11 +48,11 @@
     .pill.conga { background: rgba(244,63,94,0.2);  border-color: #f43f5e; color: #fecdd3; }
     .pill.off   { opacity: 0.38; filter: grayscale(0.7); }
 
-    .bpm-wrap {
+    .ctrl-wrap {
       display: flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1;
       padding: 0 2px;
     }
-    .bpm-wrap input[type=range] { width: 68px; accent-color: #38bdf8; }
+    .ctrl-wrap input[type=range] { width: 64px; accent-color: #38bdf8; }
     #bpm-input {
       width: 54px; background: #0f172a; color: #f8fafc;
       border: 1px solid #475569; border-radius: 6px; padding: 3px 6px;
@@ -60,6 +60,7 @@
       user-select: text;
     }
     #bpm-input:focus { outline: none; border-color: #38bdf8; }
+    #vol-val { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
 
     #cycle-badge {
       font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 8px;
@@ -130,10 +131,15 @@
   <div id="hud-bar">
     <button id="btn-play" class="btn primary">▶ Play</button>
     <button id="btn-test" class="btn">🔊 Test</button>
-    <div class="bpm-wrap">
+    <div class="ctrl-wrap">
       <span>BPM</span>
       <input id="bpm-slider" type="range" min="20" max="300" value="98" />
       <input id="bpm-input" type="number" min="20" max="300" step="1" value="98" aria-label="Exact BPM" />
+    </div>
+    <div class="ctrl-wrap">
+      <button id="btn-mute" class="btn" title="Mute / Unmute">Vol</button>
+      <input id="vol-slider" type="range" min="0" max="100" value="80" aria-label="Master Volume" />
+      <span id="vol-val">80%</span>
     </div>
     <button id="pill-clave" class="pill clave">Clave: ON</button>
     <button id="pill-agogo" class="pill agogo">Agogo: ON</button>
@@ -210,6 +216,8 @@
       const state = {
         playing: false,
         bpm: 98,
+        volume: 0.8,
+        muted: false,
         showClave: true,
         showAgogo: true,
         showBell: true,
@@ -228,56 +236,69 @@
       };
 
       let audioCtx = null;
+      let masterGain = null;
+
+      function applyMasterGain() {
+        if (!audioCtx || !masterGain) return;
+        const target = state.muted ? 0 : state.volume;
+        masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.015);
+      }
+
       function ensureAudio() {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
+          if (AC) {
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = state.muted ? 0 : state.volume;
+            masterGain.connect(audioCtx.destination);
+          }
         }
         if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-        return audioCtx;
+        return masterGain;
       }
 
       function playClave() {
-        const ctx = ensureAudio(); if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const out = ensureAudio(); if (!out) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(2480, now);
         osc.frequency.exponentialRampToValueAtTime(2180, now + 0.045);
         gain.gain.setValueAtTime(0.32, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-        osc.connect(gain); gain.connect(ctx.destination);
+        osc.connect(gain); gain.connect(out);
         osc.start(now); osc.stop(now + 0.07);
       }
 
       function playAgogo(type) {
-        const ctx = ensureAudio(); if (!ctx) return;
-        const now = ctx.currentTime;
+        const out = ensureAudio(); if (!out) return;
+        const now = audioCtx.currentTime;
         const base = type === "H" ? 1320 : 880;
         [1, 1.52].forEach((m, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
           osc.type = "sine";
           osc.frequency.setValueAtTime(base * m, now);
           gain.gain.setValueAtTime(i === 0 ? 0.16 : 0.06, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-          osc.connect(gain); gain.connect(ctx.destination);
+          osc.connect(gain); gain.connect(out);
           osc.start(now); osc.stop(now + 0.2);
         });
       }
 
       function playCowbell() {
-        const ctx = ensureAudio(); if (!ctx) return;
-        const now = ctx.currentTime;
-        const bp = ctx.createBiquadFilter();
+        const out = ensureAudio(); if (!out) return;
+        const now = audioCtx.currentTime;
+        const bp = audioCtx.createBiquadFilter();
         bp.type = "bandpass"; bp.frequency.setValueAtTime(760, now); bp.Q.setValueAtTime(2.6, now);
-        const gain = ctx.createGain();
+        const gain = audioCtx.createGain();
         gain.gain.setValueAtTime(0.24, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-        bp.connect(gain); gain.connect(ctx.destination);
+        bp.connect(gain); gain.connect(out);
         [560, 845].forEach(f => {
-          const osc = ctx.createOscillator();
+          const osc = audioCtx.createOscillator();
           osc.type = "square";
           osc.frequency.setValueAtTime(f, now);
           osc.connect(bp);
@@ -286,17 +307,17 @@
       }
 
       function playConga(kind) {
-        const ctx = ensureAudio(); if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const out = ensureAudio(); if (!out) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
         if (kind === "GOON" || kind === "GOON*") {
           osc.type = "sine";
           osc.frequency.setValueAtTime(118, now);
           osc.frequency.exponentialRampToValueAtTime(66, now + 0.22);
           gain.gain.setValueAtTime(kind === "GOON*" ? 0.42 : 0.34, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-          osc.connect(gain); gain.connect(ctx.destination);
+          osc.connect(gain); gain.connect(out);
           osc.start(now); osc.stop(now + 0.29);
         } else if (kind === "GO") {
           osc.type = "triangle";
@@ -304,7 +325,7 @@
           osc.frequency.exponentialRampToValueAtTime(175, now + 0.14);
           gain.gain.setValueAtTime(0.26, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-          osc.connect(gain); gain.connect(ctx.destination);
+          osc.connect(gain); gain.connect(out);
           osc.start(now); osc.stop(now + 0.17);
         } else {
           osc.type = "triangle";
@@ -312,21 +333,21 @@
           osc.frequency.exponentialRampToValueAtTime(190, now + 0.04);
           gain.gain.setValueAtTime(0.18, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-          osc.connect(gain); gain.connect(ctx.destination);
+          osc.connect(gain); gain.connect(out);
           osc.start(now); osc.stop(now + 0.055);
         }
       }
 
       function playMetro() {
-        const ctx = ensureAudio(); if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const out = ensureAudio(); if (!out) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(1600, now);
         gain.gain.setValueAtTime(0.05, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-        osc.connect(gain); gain.connect(ctx.destination);
+        osc.connect(gain); gain.connect(out);
         osc.start(now); osc.stop(now + 0.03);
       }
 
@@ -624,6 +645,9 @@
       const btnTest    = document.getElementById("btn-test");
       const bpmSlider  = document.getElementById("bpm-slider");
       const bpmInput   = document.getElementById("bpm-input");
+      const btnMute    = document.getElementById("btn-mute");
+      const volSlider  = document.getElementById("vol-slider");
+      const volVal     = document.getElementById("vol-val");
       const cycleBadge = document.getElementById("cycle-badge");
       const btnDrawer  = document.getElementById("btn-drawer");
       const drawer     = document.getElementById("drawer");
@@ -636,6 +660,16 @@
         state.bpm = clamped;
         bpmSlider.value = String(clamped);
         bpmInput.value = String(clamped);
+      }
+
+      function setVolume(pct) {
+        const clamped = Math.min(100, Math.max(0, Math.round(parseFloat(pct) || 0)));
+        state.volume = clamped / 100;
+        if (clamped > 0) state.muted = false;
+        volSlider.value = String(clamped);
+        volVal.textContent = state.muted ? "0%" : `${clamped}%`;
+        btnMute.textContent = state.muted || clamped === 0 ? "Mute" : "Vol";
+        applyMasterGain();
       }
 
       function syncVisibility() {
@@ -689,12 +723,24 @@
       bpmInput.addEventListener("change", () => setBpm(bpmInput.value));
       bpmInput.addEventListener("blur", () => setBpm(bpmInput.value));
 
+      volSlider.addEventListener("input", () => setVolume(volSlider.value));
+      btnMute.addEventListener("click", () => {
+        ensureAudio();
+        state.muted = !state.muted;
+        volVal.textContent = state.muted ? "0%" : `${Math.round(state.volume * 100)}%`;
+        btnMute.textContent = state.muted ? "Mute" : "Vol";
+        applyMasterGain();
+      });
+
       btnDrawer.addEventListener("click", () => drawer.classList.toggle("open"));
       document.getElementById("chk-mass").addEventListener("change", e => { state.showMass = e.target.checked; syncVisibility(); });
       document.getElementById("chk-membrane").addEventListener("change", e => { state.showMembrane = e.target.checked; syncVisibility(); });
       document.getElementById("chk-crosshair").addEventListener("change", e => { state.showCrosshair = e.target.checked; syncVisibility(); });
       document.getElementById("chk-exhaust").addEventListener("change", e => { state.showExhaust = e.target.checked; });
       document.getElementById("chk-metro").addEventListener("change", e => { state.metro = e.target.checked; });
+
+      const urlBpm = new URLSearchParams(window.location.search).get("bpm");
+      if (urlBpm !== null) setBpm(urlBpm);
 
       const hudCo2 = document.getElementById("hud-co2");
       const hudH2o = document.getElementById("hud-h2o");
