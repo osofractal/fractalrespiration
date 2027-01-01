@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATP Prime — Full Glucose Ring &amp; Subatomic Transfer (3D)</title>
+  <style>
+    :root {
+      --bg: #050b12;
+      --panel: rgba(9, 18, 28, 0.88);
+      --border: rgba(148, 210, 235, 0.24);
+      --text: #eef6fa;
+      --muted: #9bb4c4;
+      --proton: #ff5c6c;
+      --neutron: #6c8aa6;
+      --electron: #38e8d6;
+      --gold: #ffbe42;
+      --violet: #a97cff;
+      --mg: #5ce1a3;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: radial-gradient(circle at 30% 25%, #0e2233 0%, var(--bg) 72%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #canvas-wrap { position: fixed; inset: 0; }
+    .hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      width: min(410px, calc(100vw - 32px));
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      z-index: 10;
+    }
+    .hud h1 {
+      margin: 0 0 4px;
+      font-size: 14.5px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .stage-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--electron);
+      margin-bottom: 5px;
+    }
+    .hud p {
+      margin: 0 0 8px;
+      font-size: 12.2px;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+    .nuance-box {
+      font-size: 11.4px;
+      line-height: 1.42;
+      color: #d8ecf5;
+      background: rgba(56, 232, 214, 0.08);
+      border-left: 2.5px solid var(--electron);
+      padding: 6px 9px;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 10px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px 12px;
+      font-size: 10.8px;
+      color: var(--muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: -1px;
+    }
+    .controls {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 10px;
+      z-index: 10;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      background: rgba(56, 232, 214, 0.14);
+      color: var(--text);
+      border: 1px solid rgba(56, 232, 214, 0.38);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #0b1016;
+      font-weight: 700;
+    }
+    input[type="range"] { flex: 1; min-width: 180px; accent-color: var(--gold); }
+    .label-3d {
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(5, 11, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+      transform: translate(-50%, -145%);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="hud">
+    <h1>ATP Prime — Full Ring &amp; Subatomic Zoom</h1>
+    <div id="stage-title" class="stage-title">1. Intact Glucose Ring &amp; Polar C6–O Bond</div>
+    <p id="stage-desc"></p>
+    <div id="nuance-box" class="nuance-box"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--proton)"></i>Proton (p⁺)</span>
+      <span><i class="dot" style="background:var(--neutron)"></i>Neutron (n⁰)</span>
+      <span><i class="dot" style="background:var(--electron)"></i>C6–O Shared e⁻</span>
+      <span><i class="dot" style="background:var(--gold)"></i>O Lone Pair</span>
+      <span><i class="dot" style="background:var(--violet)"></i>Pγ–Oβ e⁻</span>
+      <span><i class="dot" style="background:var(--mg)"></i>Mg²⁺ Shield</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <button id="play-btn" class="active">Pause</button>
+      <button data-step="0">1. Full Ring</button>
+      <button data-step="1">2. Mg²⁺ &amp; ATP</button>
+      <button data-step="2">3. Pair Shift</button>
+      <button data-step="3">4. Transition</button>
+      <button data-step="4">5. G6P + ADP</button>
+      <button id="labels-btn">Labels: On</button>
+      <button id="reset-btn">Reset View</button>
+    </div>
+    <div class="row">
+      <span style="font-size:12px;color:var(--muted);">Reaction Progress</span>
+      <input id="scrubber" type="range" min="0" max="4" step="0.01" value="0" />
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(-0.5, 3.8, 12.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.92));
+    const key = new THREE.DirectionalLight(0xffffff, 1.35);
+    key.position.set(6, 10, 8);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x38e8d6, 0.85);
+    rim.position.set(-8, -4, -6);
+    scene.add(rim);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(-0.5, 0, 0);
+
+    const protonGeo = new THREE.SphereGeometry(0.11, 16, 16);
+    const neutronGeo = new THREE.SphereGeometry(0.11, 16, 16);
+    const protonMat = new THREE.MeshStandardMaterial({ color: 0xff5c6c, roughness: 0.25, metalness: 0.18, emissive: 0x3b0b12 });
+    const neutronMat = new THREE.MeshStandardMaterial({ color: 0x6c8aa6, roughness: 0.35, metalness: 0.2 });
+
+    const labelItems = [];
+    function addLabel(obj, text) {
+      const el = document.createElement('div');
+      el.className = 'label-3d';
+      el.textContent = text;
+      document.body.appendChild(el);
+      labelItems.push({ obj, el });
+      return el;
+    }
+
+    function createNucleus(protons, neutrons, packRadius, shellRadius, labelText) {
+      const group = new THREE.Group();
+      const total = protons + neutrons;
+      const mixed = [];
+      let pi = 0, ni = 0;
+      for (let i = 0; i < total; i++) {
+        if ((i % 2 === 0 && pi < protons) || ni >= neutrons) { mixed.push('p'); pi++; }
+        else { mixed.push('n'); ni++; }
+      }
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      mixed.forEach((type, i) => {
+        const mesh = new THREE.Mesh(type === 'p' ? protonGeo : neutronGeo, type === 'p' ? protonMat : neutronMat);
+        if (total === 1) {
+          mesh.position.set(0, 0, 0);
+        } else {
+          const r = packRadius * Math.cbrt((i + 0.5) / total);
+          const y = 1 - (i / (total - 1)) * 2;
+          const rad = Math.sqrt(Math.max(0, 1 - y * y));
+          const theta = golden * i;
+          mesh.position.set(Math.cos(theta) * rad * r, y * r, Math.sin(theta) * rad * r);
+        }
+        group.add(mesh);
+      });
+      const shell = new THREE.Mesh(
+        new THREE.SphereGeometry(shellRadius, 22, 22),
+        new THREE.MeshBasicMaterial({ color: 0x38e8d6, transparent: true, opacity: 0.06, depthWrite: false, wireframe: true })
+      );
+      group.add(shell);
+      scene.add(group);
+      addLabel(group, labelText);
+      return group;
+    }
+
+    function createRingAtom(pos, color, radius, labelText) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 24, 24),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.15 })
+      );
+      mesh.position.copy(pos);
+      scene.add(mesh);
+      addLabel(mesh, labelText);
+      return mesh;
+    }
+
+    // --- FULL GLUCOSE PYRANOSE RING (chair-like conformation on the left) ---
+    const ringPos = {
+      O_ring: new THREE.Vector3(-4.0,  0.55,  0.65),
+      C1:     new THREE.Vector3(-5.15, 0.15,  1.25),
+      C2:     new THREE.Vector3(-5.95, 0.45,  0.05),
+      C3:     new THREE.Vector3(-5.35, -0.15, -1.2),
+      C4:     new THREE.Vector3(-3.95, 0.15, -1.1),
+      C5:     new THREE.Vector3(-3.25, -0.25, 0.15)
+    };
+
+    const O_ring = createRingAtom(ringPos.O_ring, 0xff5c6c, 0.31, 'Ring O');
+    const C1     = createRingAtom(ringPos.C1,     0x38e8d6, 0.34, 'C1 (Origin)');
+    const C2     = createRingAtom(ringPos.C2,     0x4b5563, 0.31, 'C2');
+    const C3     = createRingAtom(ringPos.C3,     0x4b5563, 0.31, 'C3');
+    const C4     = createRingAtom(ringPos.C4,     0x4b5563, 0.31, 'C4');
+    const C5     = createRingAtom(ringPos.C5,     0x4b5563, 0.31, 'C5');
+
+    // Pulsing teal anchor halo at C1 anomeric origin
+    const c1Halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.54, 0.04, 14, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38e8d6 })
+    );
+    c1Halo.position.copy(C1.position);
+    c1Halo.rotation.x = Math.PI / 2;
+    scene.add(c1Halo);
+
+    // Solid covalent bonds for the ring
+    function makeSolidBond(pA, pB, color = 0x94a3b8, radius = 0.075) {
+      const dist = pA.distanceTo(pB);
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(radius, radius, dist, 12),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.45 })
+      );
+      m.position.copy(pA).add(pB).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
+      scene.add(m);
+      return m;
+    }
+
+    makeSolidBond(ringPos.O_ring, ringPos.C1);
+    makeSolidBond(ringPos.C1, ringPos.C2);
+    makeSolidBond(ringPos.C2, ringPos.C3);
+    makeSolidBond(ringPos.C3, ringPos.C4);
+    makeSolidBond(ringPos.C4, ringPos.C5);
+    makeSolidBond(ringPos.C5, ringPos.O_ring);
+
+    // --- ACTIVE SITE: SUBATOMIC ZOOM ON C6-OH + ATP (P_gamma - O_beta) ---
+    const C6       = createNucleus(6, 6,   0.33, 0.90, 'C6 (6p⁺ 6n⁰)');
+    const O_oh     = createNucleus(8, 8,   0.37, 0.98, 'O (8p⁺ 8n⁰)');
+    const P_gamma  = createNucleus(15, 16, 0.46, 1.18, 'Pγ (15p⁺ 16n⁰)');
+    const O_bridge = createNucleus(8, 8,   0.37, 0.98, 'Oβ (stays w/ ADP)');
+    const H_atom   = createNucleus(1, 0,   0.0,  0.42, 'H (1p⁺)');
+
+    // Mg2+ cofactor shielding negative phosphate charge
+    const mgIon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 24, 24),
+      new THREE.MeshStandardMaterial({ color: 0x5ce1a3, emissive: 0x0b3d28, roughness: 0.25 })
+    );
+    scene.add(mgIon);
+    addLabel(mgIon, 'Mg²⁺ (Charge Shield)');
+
+    // Link C5 of the ring to the zoomed C6 nucleus
+    C6.position.set(-1.55, -0.1, 0.1);
+    const bondC5C6 = makeSolidBond(ringPos.C5, C6.position, 0x38e8d6, 0.08);
+
+    // Shared electron pairs & bond density tubes
+    function makeElectron(color, size = 0.075) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(size, 14, 14), new THREE.MeshBasicMaterial({ color }));
+      scene.add(m);
+      return m;
+    }
+    const coShared   = [makeElectron(0x38e8d6, 0.08), makeElectron(0x38e8d6, 0.08)];
+    const attackPair = [makeElectron(0xffbe42, 0.085), makeElectron(0xffbe42, 0.085)];
+    const leavePair  = [makeElectron(0xa97cff, 0.08), makeElectron(0xa97cff, 0.08)];
+    const ohShared   = [makeElectron(0x7dd3fc, 0.07), makeElectron(0x7dd3fc, 0.07)];
+
+    function makeBondTube(color) {
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.105, 0.105, 1, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+      );
+      scene.add(m);
+      return m;
+    }
+    const tubeCO      = makeBondTube(0x38e8d6);
+    const tubeOP      = makeBondTube(0xffbe42);
+    const tubeP_Obeta = makeBondTube(0xa97cff);
+    const tubeOH      = makeBondTube(0x7dd3fc);
+
+    function alignTube(tube, pA, pB, opacity, radiusScale = 1) {
+      const dist = pA.distanceTo(pB);
+      tube.visible = opacity > 0.02;
+      tube.material.opacity = opacity;
+      tube.position.copy(pA).add(pB).multiplyScalar(0.5);
+      tube.scale.set(radiusScale, Math.max(0.001, dist), radiusScale);
+      tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
+    }
+
+    const stages = [
+      {
+        title: '1. Intact Glucose Ring & Polar C6–O Bond',
+        desc: 'The full 6-carbon ring (C1 origin highlighted) extends its C6–OH arm into the active site. Oxygen pulls the shared C6–O electrons (teal) closer to itself.',
+        nuance: 'Nuance: No net electrons are stripped from the ring carbons here—phosphorylation is a group transfer, not an oxidation/reduction reaction.'
+      },
+      {
+        title: '2. Hexokinase Positioning & Mg²⁺ Shielding',
+        desc: 'Hexokinase aligns C6–OH with ATP’s terminal γ-phosphate (Pγ). Mg²⁺ (green) coordinates the negative phosphate oxygens to lower electrostatic repulsion.',
+        nuance: 'Nuance: Enzymes do more than bring molecules close; induced fit excludes stray water and tunes the active-site charge environment.'
+      },
+      {
+        title: '3. Lone-Pair Shift ("Nucleophilic Attack")',
+        desc: 'Oxygen’s unshared lone pair (gold) shifts toward the electron-poor Pγ nucleus to initiate a new O–P covalent bond.',
+        nuance: 'Nuance: "Attack" is just shorthand for which atom supplies the electron pair to form the new bond—it is electrostatic guidance, not a violent collision.'
+      },
+      {
+        title: '4. Transition State & Proton Release',
+        desc: 'For an instant, Pγ shares electrons with both glucose’s O and ADP’s bridging Oβ while the C6–OH proton (H⁺) is released into the active site.',
+        nuance: 'Nuance: This brief five-coordinate geometry lowers the energy barrier so the phosphoryl group can hand off cleanly.'
+      },
+      {
+        title: '5. Glucose-6-Phosphate + ADP',
+        desc: 'The Pγ–Oβ bond breaks; its electrons (violet) stay with Oβ on departing ADP. Glucose keeps its intact ring—now tagged with a phosphate group.',
+        nuance: 'Nuance: Total electron count of G6P is higher only because new P and O atoms joined the molecule, not because the ring carbons gained extra net charge.'
+      }
+    ];
+
+    const stageTitle = document.getElementById('stage-title');
+    const stageDesc = document.getElementById('stage-desc');
+    const nuanceBox = document.getElementById('nuance-box');
+    const scrubber = document.getElementById('scrubber');
+    const playBtn = document.getElementById('play-btn');
+    const labelsBtn = document.getElementById('labels-btn');
+    const stepButtons = [...document.querySelectorAll('button[data-step]')];
+
+    let playing = true;
+    let progress = 0;
+    let showLabels = true;
+
+    const smoothstep = (e0, e1, x) => {
+      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    function update(t, sec) {
+      const approach = smoothstep(0.4, 2.0, t);
+      const attack   = smoothstep(1.8, 3.2, t);
+      const depart   = smoothstep(2.9, 4.0, t);
+
+      O_oh.position.set(0.45, -0.02, 0.05);
+      H_atom.position.set(0.45 - depart * 0.55, -1.55 - depart * 0.65, 0.25);
+
+      const pX = THREE.MathUtils.lerp(4.05, 2.55, approach * 0.85 + attack * 0.15);
+      P_gamma.position.set(pX, 0.05, 0);
+
+      const oBetaX = THREE.MathUtils.lerp(pX + 1.85, 5.75, depart);
+      O_bridge.position.set(oBetaX, 0.12 + depart * 0.45, 0);
+
+      mgIon.position.set(THREE.MathUtils.lerp(pX + 0.85, pX + 0.95, depart), 1.48, 0.65);
+
+      // Gentle halo pulse on C1
+      const pulse = 1 + 0.12 * Math.sin(sec * 4.2);
+      c1Halo.scale.set(pulse, pulse, 1);
+
+      // Rotate subatomic nuclei gently so protons & neutrons read in 3D
+      [C6, O_oh, P_gamma, O_bridge].forEach((n, idx) => {
+        n.rotation.y = sec * 0.35 + idx;
+        n.rotation.x = Math.sin(sec * 0.25 + idx) * 0.18;
+      });
+
+      // Polar C6-O shared electrons (pulled toward O_oh)
+      coShared.forEach((e, i) => {
+        const osc = 0.5 + 0.3 * Math.sin(sec * 4.2 + i * Math.PI);
+        const bias = THREE.MathUtils.lerp(0.42, 0.8, osc);
+        e.position.copy(C6.position).lerp(O_oh.position, bias);
+        e.position.y += Math.cos(sec * 4.2 + i * Math.PI) * 0.18;
+        e.position.z += Math.sin(sec * 2.5 + i * Math.PI) * 0.14;
+      });
+
+      // O-H shared electrons
+      ohShared.forEach((e, i) => {
+        const f = 0.28 + 0.14 * Math.sin(sec * 4.6 + i * Math.PI);
+        e.position.copy(O_oh.position).lerp(H_atom.position, f);
+        e.position.x += Math.cos(sec * 4.6 + i * Math.PI) * 0.11;
+      });
+
+      // Attacking lone pair (gold)
+      attackPair.forEach((e, i) => {
+        const angle = sec * 3.8 + i * Math.PI;
+        const lonePos = O_oh.position.clone().add(new THREE.Vector3(0.62, Math.sin(angle) * 0.36, Math.cos(angle) * 0.36));
+        const bondPos = O_oh.position.clone().lerp(P_gamma.position, 0.5 + 0.22 * Math.sin(angle));
+        bondPos.y += Math.cos(angle) * 0.15;
+        bondPos.z += Math.sin(angle) * 0.15;
+        e.position.copy(lonePos).lerp(bondPos, attack);
+      });
+
+      // Leaving P_gamma - O_beta electrons (violet)
+      leavePair.forEach((e, i) => {
+        const angle = sec * 3.5 + i * Math.PI;
+        const sharedPos = P_gamma.position.clone().lerp(O_bridge.position, 0.58 + 0.2 * Math.sin(angle));
+        sharedPos.y += Math.cos(angle) * 0.16;
+        const loneOnADP = O_bridge.position.clone().add(new THREE.Vector3(-0.62, Math.sin(angle) * 0.34, Math.cos(angle) * 0.34));
+        e.position.copy(sharedPos).lerp(loneOnADP, depart);
+      });
+
+      // Bond density clouds
+      alignTube(tubeCO, C6.position, O_oh.position, 0.24, 1.0);
+      alignTube(tubeOH, O_oh.position, H_atom.position, (1 - depart * 0.8) * 0.2, 0.75);
+      alignTube(tubeOP, O_oh.position, P_gamma.position, attack * 0.3, 0.9 + attack * 0.2);
+      alignTube(tubeP_Obeta, P_gamma.position, O_bridge.position, (1 - depart) * 0.24, 0.95);
+
+      // HUD
+      const idx = Math.min(4, Math.round(t));
+      stageTitle.textContent = stages[idx].title;
+      stageDesc.textContent = stages[idx].desc;
+      nuanceBox.textContent = stages[idx].nuance;
+      stepButtons.forEach((b, i) => b.classList.toggle('active', i === idx));
+
+      // Labels
+      labelItems.forEach(({ obj, el }) => {
+        el.style.display = showLabels ? 'block' : 'none';
+        if (!showLabels) return;
+        const v = obj.position.clone().project(camera);
+        el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+        el.style.top  = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+      });
+    }
+
+    playBtn.addEventListener('click', () => {
+      playing = !playing;
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.classList.toggle('active', playing);
+    });
+    stepButtons.forEach(b => {
+      b.addEventListener('click', () => {
+        playing = false;
+        playBtn.textContent = 'Play';
+        playBtn.classList.remove('active');
+        progress = Number(b.dataset.step);
+        scrubber.value = progress;
+      });
+    });
+    scrubber.addEventListener('input', () => {
+      playing = false;
+      playBtn.textContent = 'Play';
+      playBtn.classList.remove('active');
+      progress = Number(scrubber.value);
+    });
+    labelsBtn.addEventListener('click', () => {
+      showLabels = !showLabels;
+      labelsBtn.textContent = `Labels: ${showLabels ? 'On' : 'Off'}`;
+    });
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      camera.position.set(-0.5, 3.8, 12.2);
+      controls.target.set(-0.5, 0, 0);
+    });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let last = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (playing) {
+        progress += dt * 0.4;
+        if (progress > 4.25) progress = 0;
+        scrubber.value = Math.min(4, progress);
+      }
+      update(Math.min(4, progress), now / 1000);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
